@@ -1,41 +1,34 @@
-# Allow build scripts to be referenced without being copied into the final image
-FROM scratch AS ctx
-COPY build_files /
-COPY system_files /system_files
+FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable AS builder
 
-# Base Image
-FROM ghcr.io/ublue-os/bazzite:stable
-## Other possible base images include:
-# FROM ghcr.io/ublue-os/bazzite:testing
-# FROM ghcr.io/ublue-os/aurora:stable
-# FROM ghcr.io/ublue-os/bluefin-nvidia-open:stable
-# 
-# ... and so on, here are more base images
-# Universal Blue Images: https://github.com/orgs/ublue-os/packages
-# Fedora base image: quay.io/fedora/fedora-bootc:44
-# CentOS base images: quay.io/centos-bootc/centos-bootc:stream10
+RUN dnf5 install -y \
+        git gcc make meson ninja-build pkgconf-pkg-config \
+        gtk4-devel glib2-devel systemd-devel kernel-devel zstd \
+    && dnf5 clean all
 
-### [IM]MUTABLE /opt
-## Some bootable images, like Fedora, have /opt symlinked to /var/opt, in order to
-## make it mutable/writable for users. However, some packages write files to this directory,
-## thus its contents might be wiped out when bootc deploys an image, making it troublesome for
-## some packages. Eg, google-chrome, docker-desktop.
-##
-## Uncomment the following line if one desires to make /opt immutable and be able to be used
-## by the package manager.
+RUN REPO_HOST="github.com" \
+    && git clone --depth 1 "https://${REPO_HOST}/Batuhan4/victus-control.git" /tmp/victus-control
 
-# RUN rm /opt && mkdir /opt
+WORKDIR /tmp/victus-control
 
-### MODIFICATIONS
-## make modifications desired in your image and install packages by modifying the build.sh script
-## the following RUN directive does all the things required to run "build.sh" as recommended.
+RUN meson setup build --prefix=/usr \
+    && ninja -C build \
+    && DESTDIR=/tmp/stage ninja -C build install
 
-RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
-    --mount=type=cache,dst=/var/cache \
-    --mount=type=cache,dst=/var/log \
-    --mount=type=tmpfs,dst=/tmp \
-    /ctx/build.sh
+RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
+    && DRIVER_DIR="$(dirname "$(find /tmp/victus-control -name 'hp-wmi.c' | head -n1)")" \
+    && make -C "/usr/lib/modules/${KVER}/build" M="${DRIVER_DIR}" modules \
+    && mkdir -p "/tmp/stage/usr/lib/modules/${KVER}/extra" \
+    && cp "${DRIVER_DIR}/hp-wmi.ko" "/tmp/stage/usr/lib/modules/${KVER}/extra/" \
+    && if ls "/usr/lib/modules/${KVER}"/kernel/drivers/platform/x86/hp/*.ko.zst >/dev/null 2>&1; then \
+         zstd -f "/tmp/stage/usr/lib/modules/${KVER}/extra/hp-wmi.ko" \
+         && rm -f "/tmp/stage/usr/lib/modules/${KVER}/extra/hp-wmi.ko"; \
+       fi
 
-### LINTING
-## Verify final image and contents are correct.
-RUN bootc container lint
+FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable
+
+COPY --from=builder /tmp/stage/ /
+
+RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
+    && depmod -a "${KVER}" \
+    && printf 'search extra built-in\noverride hp-wmi * extra\n' > /etc/depmod.d/hp-wmi-victus.conf \
+    && systemctl enable victus-backend.service || true
