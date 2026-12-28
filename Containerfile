@@ -7,10 +7,7 @@ RUN dnf5 install -y \
 
 RUN REPO_HOST="github.com" \
     && git clone --depth 1 "https://${REPO_HOST}/Batuhan4/victus-control.git" /tmp/victus-control \
-    && DRV_URL="$(grep -Eo 'https://[^"'\'' ]*hp-wmi-fan-and-backlight-control(\.git)?' /tmp/victus-control/fedora-install.sh | head -n1 || true)" \
-    && if [ -z "${DRV_URL}" ]; then DRV_URL="https://${REPO_HOST}/TUXOV/hp-wmi-fan-and-backlight-control.git"; fi \
-    && echo "Cloning driver from: ${DRV_URL}" \
-    && git clone --depth 1 "${DRV_URL}" /tmp/hp-wmi-driver
+    && git clone --depth 1 "https://${REPO_HOST}/Vilez0/hp-wmi-fan-and-backlight-control.git" /tmp/hp-wmi-driver
 
 WORKDIR /tmp/victus-control
 
