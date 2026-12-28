@@ -32,4 +32,5 @@ jobs:
           context: .
           file: ./Containerfile
           push: true
-          tags: ghcr.io/${{ github.repository }}:latest
+          tags: ghcr.io/matigrati20123/victus-16-rgb-bazzite:latest
+
