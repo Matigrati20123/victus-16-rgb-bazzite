@@ -38,7 +38,7 @@ RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
          -D__KERNEL__ -DMODULE -DKBUILD_MODNAME='"hp_wmi"' -DKBUILD_BASENAME='"hp_wmi"' \
          -mcmodel=kernel -mno-red-zone -fno-pie -fno-stack-protector \
          -c hp-wmi.c -o hp-wmi.o \
-    && printf '#include <linux/module.h>\n#include <linux/vermagic.h>\nMODULE_INFO(vermagic, VERMAGIC_STRING);\n__visible struct module __this_module __section(".gnu.linkonce.this_module") = { .name = KBUILD_MODNAME, .init = init_module, .exit = cleanup_module, .arch = MODULE_ARCH_INIT };\n' > hp-wmi.mod.c \
+    && printf '#define INCLUDE_VERMAGIC\n#include <linux/module.h>\n#include <linux/vermagic.h>\nMODULE_INFO(vermagic, VERMAGIC_STRING);\n__visible struct module __this_module __section(".gnu.linkonce.this_module") = { .name = KBUILD_MODNAME, .init = init_module, .exit = cleanup_module, .arch = MODULE_ARCH_INIT };\n' > hp-wmi.mod.c \
     && gcc -std=gnu11 -O2 -nostdinc -fno-strict-aliasing -fno-common -fshort-wchar -funsigned-char \
          -I"${KBUILD}/arch/x86/include" \
          -I"${KBUILD}/arch/x86/include/generated" \
