@@ -1,33 +1,35 @@
-FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable AS builder
+name: Build Bazzite Victus RGB
 
-RUN dnf5 install -y \
-        git gcc make meson ninja-build pkgconf-pkg-config \
-        gtk4-devel glib2-devel systemd-devel kernel-devel \
-    && dnf5 clean all
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "30 5 * * *"
+  workflow_dispatch:
 
-RUN git clone --depth 1 https://github.com /tmp/victus-control
+permissions:
+  contents: read
+  packages: write
 
-WORKDIR /tmp/victus-control
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-RUN meson setup build --prefix=/usr \
-    && ninja -C build \
-    && DESTDIR=/tmp/stage ninja -C build install
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
-    && DRIVER_DIR="$(dirname "$(find /tmp/victus-control -name 'hp-wmi.c' | head -n1)")" \
-    && make -C "/usr/lib/modules/${KVER}/build" M="${DRIVER_DIR}" modules \
-    && mkdir -p "/tmp/stage/usr/lib/modules/${KVER}/extra" \
-    && cp "${DRIVER_DIR}/hp-wmi.ko" "/tmp/stage/usr/lib/modules/${KVER}/extra/" \
-    && if command -v zstd >/dev/null 2>&1 && ls "/usr/lib/modules/${KVER}"/kernel/drivers/platform/x86/hp/*.ko.zst >/dev/null 2>&1; then \
-         zstd -f "/tmp/stage/usr/lib/modules/${KVER}/extra/hp-wmi.ko" \
-         && rm -f "/tmp/stage/usr/lib/modules/${KVER}/extra/hp-wmi.ko"; \
-       fi
-
-FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable
-
-COPY --from=builder /tmp/stage/ /
-
-RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
-    && depmod -a "${KVER}" \
-    && printf 'search extra built-in\noverride hp-wmi * extra\n' > /etc/depmod.d/hp-wmi-victus.conf \
-    && systemctl enable victus-backend.service || true
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Containerfile
+          push: true
+          tags: ghcr.io/${{ github.repository }}:latest
