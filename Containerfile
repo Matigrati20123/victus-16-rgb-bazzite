@@ -7,7 +7,7 @@ RUN dnf5 install -y \
 
 RUN REPO_HOST="github.com" \
     && git clone --depth 1 "https://${REPO_HOST}/Batuhan4/victus-control.git" /tmp/victus-control \
-    && git clone --depth 1 "https://${REPO_HOST}/Vilez0/hp-wmi-fan-and-backlight-control.git" /tmp/hp-wmi-driver
+    && git clone --depth 1 "https://${REPO_HOST}/omenspace/hp-wmi-extended.git" /tmp/hp-wmi-driver
 
 WORKDIR /tmp/victus-control
 
