@@ -17,9 +17,10 @@ RUN meson setup build --prefix=/usr \
 RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
     && KBUILD="/usr/lib/modules/${KVER}/build" \
     && DRIVER_DIR="$(dirname "$(find /tmp/victus-control -name 'hp-wmi.c' | head -n1)")" \
-    && EXTRA_FLAGS="" \
-    && if grep -q '^CONFIG_CC_IS_CLANG=y' "${KBUILD}/.config" 2>/dev/null; then EXTRA_FLAGS="LLVM=1"; fi \
-    && make -C "${KBUILD}" M="${DRIVER_DIR}" ${EXTRA_FLAGS} V=1 KBUILD_MODPOST_WARN=1 modules \
+    && echo "=== KVER=${KVER} DRIVER_DIR=${DRIVER_DIR} ===" \
+    && ls -la "${DRIVER_DIR}" \
+    && cat "${DRIVER_DIR}/Makefile" || true \
+    && make -C "${KBUILD}" M="${DRIVER_DIR}" V=1 KBUILD_MODPOST_WARN=1 modules \
     && mkdir -p "/tmp/stage/usr/lib/modules/${KVER}/extra" \
     && cp "${DRIVER_DIR}/hp-wmi.ko" "/tmp/stage/usr/lib/modules/${KVER}/extra/" \
     && if ls "/usr/lib/modules/${KVER}"/kernel/drivers/platform/x86/hp/*.ko.zst >/dev/null 2>&1; then \
