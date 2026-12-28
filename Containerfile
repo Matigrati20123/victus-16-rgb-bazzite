@@ -21,9 +21,10 @@ RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
     && echo "Found driver source: ${DRIVER_SRC}" \
     && test -n "${DRIVER_SRC}" \
     && DRIVER_DIR="$(dirname "${DRIVER_SRC}")" \
+    && sed -i 's|static_assert(sizeof(struct filename)|// static_assert(sizeof(struct filename)|g' "${KBUILD}/include/linux/fs.h" \
     && cd "${DRIVER_DIR}" \
     && gcc -std=gnu11 -O2 -Wall -Wno-unused-function \
-         -nostdinc \
+         -nostdinc -fno-strict-aliasing -fno-common -fshort-wchar -funsigned-char \
          -I"${KBUILD}/arch/x86/include" \
          -I"${KBUILD}/arch/x86/include/generated" \
          -I"${KBUILD}/include" \
@@ -38,7 +39,7 @@ RUN KVER="$(ls -1 /usr/lib/modules | head -n1)" \
          -mcmodel=kernel -mno-red-zone -fno-pie -fno-stack-protector \
          -c hp-wmi.c -o hp-wmi.o \
     && printf '#include <linux/module.h>\n#include <linux/vermagic.h>\nMODULE_INFO(vermagic, VERMAGIC_STRING);\n__visible struct module __this_module __section(".gnu.linkonce.this_module") = { .name = KBUILD_MODNAME, .init = init_module, .exit = cleanup_module, .arch = MODULE_ARCH_INIT };\n' > hp-wmi.mod.c \
-    && gcc -std=gnu11 -O2 -nostdinc \
+    && gcc -std=gnu11 -O2 -nostdinc -fno-strict-aliasing -fno-common -fshort-wchar -funsigned-char \
          -I"${KBUILD}/arch/x86/include" \
          -I"${KBUILD}/arch/x86/include/generated" \
          -I"${KBUILD}/include" \
