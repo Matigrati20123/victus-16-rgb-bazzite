@@ -1,9 +1,11 @@
 FROM ghcr.io/ublue-os/bazzite-gnome-nvidia-open:stable AS builder
 
+
 RUN dnf5 install -y \
-        git gcc make meson ninja-build pkgconf-pkg-config \
+        git gcc gcc-c++ make meson ninja-build pkgconf-pkg-config \
         gtk4-devel glib2-devel systemd-devel kernel-devel zstd \
     && dnf5 clean all
+
 
 RUN REPO_HOST="github.com" \
     && git clone --depth 1 "https://${REPO_HOST}/Batuhan4/victus-control.git" /tmp/victus-control
